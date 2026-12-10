@@ -3,11 +3,51 @@ import { BookPage } from '../types/library';
 import { cleanArabicExtractedText } from '../utils/arabicUtils';
 
 // Configure worker for PDF.js (prefer local bundled worker for 100% offline execution)
-if (typeof window !== 'undefined') {
+export function configurePdfWorker() {
+  if (typeof window === 'undefined') return;
   if (window.location.protocol === 'file:') {
     pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
   } else {
     pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+  }
+}
+
+configurePdfWorker();
+
+/**
+ * Safely opens a PDF document from an ArrayBuffer without detaching the caller's original buffer.
+ */
+export async function openPdfDocument(buffer: ArrayBuffer) {
+  configurePdfWorker();
+  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : false;
+  const copyBuffer = buffer.slice(0);
+
+  const loadingOptions: any = {
+    data: new Uint8Array(copyBuffer),
+  };
+  if (isOnline) {
+    loadingOptions.cMapUrl = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/cmaps/`;
+    loadingOptions.cMapPacked = true;
+  }
+
+  try {
+    const loadingTask = pdfjsLib.getDocument(loadingOptions);
+    return await loadingTask.promise;
+  } catch (err) {
+    // Fallback: if local worker URL failed (e.g. non-root subroute or offline file://), retry with CDN worker
+    if (
+      typeof window !== 'undefined' &&
+      pdfjsLib.GlobalWorkerOptions.workerSrc !==
+        `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
+    ) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+      const retryTask = pdfjsLib.getDocument({
+        ...loadingOptions,
+        data: new Uint8Array(buffer.slice(0)),
+      });
+      return await retryTask.promise;
+    }
+    throw err;
   }
 }
 
@@ -19,6 +59,7 @@ export interface ExtractedBookInfo {
   edition: string;
   pages: BookPage[];
   isScanned: boolean;
+  pdfBuffer?: ArrayBuffer;
 }
 
 /**
@@ -339,18 +380,7 @@ export async function parsePdfFile(
   onProgress?: (current: number, total: number) => void
 ): Promise<ExtractedBookInfo> {
   const arrayBuffer = await file.arrayBuffer();
-  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : false;
-
-  const loadingOptions: any = {
-    data: new Uint8Array(arrayBuffer),
-  };
-  if (isOnline) {
-    loadingOptions.cMapUrl = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/cmaps/`;
-    loadingOptions.cMapPacked = true;
-  }
-
-  const loadingTask = pdfjsLib.getDocument(loadingOptions);
-  const pdf = await loadingTask.promise;
+  const pdf = await openPdfDocument(arrayBuffer);
   const numPages = pdf.numPages;
   const pages: BookPage[] = [];
 
@@ -415,7 +445,8 @@ export async function parsePdfFile(
     year: meta.year,
     edition: meta.edition,
     pages,
-    isScanned
+    isScanned,
+    pdfBuffer: arrayBuffer
   };
 }
 

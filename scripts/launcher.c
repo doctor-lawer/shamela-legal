@@ -138,56 +138,66 @@ static int serve_disk_file_if_exists(SOCKET client, const WCHAR *filePath) {
     return 1;
 }
 
+static const char* find_header_ci(const char *headers, size_t headersLen, const char *name) {
+    size_t nameLen = strlen(name);
+    for (size_t i = 0; i + nameLen <= headersLen; i++) {
+        if ((i == 0 || headers[i - 1] == '\n') && _strnicmp(headers + i, name, nameLen) == 0) {
+            return headers + i + nameLen;
+        }
+    }
+    return NULL;
+}
+
 // Client HTTP Thread Handler
 static DWORD WINAPI ClientThread(LPVOID lpParam) {
     SOCKET client = (SOCKET)(uintptr_t)lpParam;
     
     // Dynamically sized read buffer for handling large POST bodies
-    int bufCap = 65536;
+    size_t bufCap = 65536;
     char *req = (char*)malloc(bufCap);
     if (!req) {
         closesocket(client);
         return 0;
     }
 
-    int totalRead = 0;
-    int expectedContentLength = -1;
-    char *headerEnd = NULL;
+    size_t totalRead = 0;
+    long long expectedContentLength = -1;
+    long long headerOffset = -1;
 
     while (1) {
         if (totalRead + 8192 >= bufCap) {
-            bufCap *= 2;
-            char *newReq = (char*)realloc(req, bufCap);
+            size_t newCap = bufCap * 2;
+            char *newReq = (char*)realloc(req, newCap);
             if (!newReq) break;
             req = newReq;
+            bufCap = newCap;
         }
 
-        int r = recv(client, req + totalRead, bufCap - 1 - totalRead, 0);
+        int r = recv(client, req + totalRead, (int)(bufCap - 1 - totalRead), 0);
         if (r <= 0) break;
-        totalRead += r;
+        totalRead += (size_t)r;
         req[totalRead] = '\0';
 
-        if (!headerEnd) {
-            headerEnd = strstr(req, "\r\n\r\n");
-            if (headerEnd) {
-                // Check Content-Length header
-                char *cl = strstr(req, "Content-Length:");
-                if (!cl) cl = strstr(req, "content-length:");
+        if (headerOffset < 0) {
+            char *hend = strstr(req, "\r\n\r\n");
+            if (hend) {
+                headerOffset = (long long)(hend - req) + 4;
+                const char *cl = find_header_ci(req, (size_t)(hend - req), "Content-Length:");
                 if (cl) {
-                    expectedContentLength = atoi(cl + 15);
+                    expectedContentLength = _atoi64(cl);
                 }
             }
         }
 
-        if (headerEnd) {
-            int bodyLength = totalRead - (int)(headerEnd + 4 - req);
-            if (expectedContentLength <= 0 || bodyLength >= expectedContentLength) {
+        if (headerOffset >= 0) {
+            long long bodyLength = (long long)totalRead - headerOffset;
+            if (expectedContentLength < 0 || bodyLength >= expectedContentLength) {
                 break;
             }
         }
     }
 
-    if (totalRead <= 0) {
+    if (totalRead == 0) {
         free(req);
         closesocket(client);
         return 0;
@@ -233,14 +243,24 @@ static DWORD WINAPI ClientThread(LPVOID lpParam) {
                     "Connection: close\r\n\r\n[]";
                 send(client, emptyResp, (int)strlen(emptyResp), 0);
             }
-        } else if (strcmp(method, "POST") == 0 && headerEnd) {
-            char *body = headerEnd + 4;
-            int bodyLen = totalRead - (int)(body - req);
-            HANDLE hOut = CreateFileW(filePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (hOut != INVALID_HANDLE_VALUE) {
-                DWORD written = 0;
-                WriteFile(hOut, body, (DWORD)bodyLen, &written, NULL);
-                CloseHandle(hOut);
+        } else if (strcmp(method, "POST") == 0 && headerOffset >= 0) {
+            char *body = req + headerOffset;
+            size_t bodyLen = totalRead - (size_t)headerOffset;
+            if (expectedContentLength >= 0 && (size_t)expectedContentLength < bodyLen) {
+                bodyLen = (size_t)expectedContentLength;
+            }
+            if (bodyLen > 0 && (body[0] == '[' || body[0] == '{')) {
+                HANDLE hOut = CreateFileW(filePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (hOut != INVALID_HANDLE_VALUE) {
+                    size_t offset = 0;
+                    while (offset < bodyLen) {
+                        DWORD chunk = (bodyLen - offset > 65536) ? 65536 : (DWORD)(bodyLen - offset);
+                        DWORD written = 0;
+                        if (!WriteFile(hOut, body + offset, chunk, &written, NULL) || written == 0) break;
+                        offset += written;
+                    }
+                    CloseHandle(hOut);
+                }
             }
             const char *okResp = 
                 "HTTP/1.1 200 OK\r\n"
@@ -270,14 +290,19 @@ static DWORD WINAPI ClientThread(LPVOID lpParam) {
                     "Connection: close\r\n\r\n[]";
                 send(client, emptyResp, (int)strlen(emptyResp), 0);
             }
-        } else if (strcmp(method, "POST") == 0 && headerEnd) {
-            char *body = headerEnd + 4;
-            int bodyLen = totalRead - (int)(body - req);
-            HANDLE hOut = CreateFileW(filePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (hOut != INVALID_HANDLE_VALUE) {
-                DWORD written = 0;
-                WriteFile(hOut, body, (DWORD)bodyLen, &written, NULL);
-                CloseHandle(hOut);
+        } else if (strcmp(method, "POST") == 0 && headerOffset >= 0) {
+            char *body = req + headerOffset;
+            size_t bodyLen = totalRead - (size_t)headerOffset;
+            if (expectedContentLength >= 0 && (size_t)expectedContentLength < bodyLen) {
+                bodyLen = (size_t)expectedContentLength;
+            }
+            if (bodyLen > 0 && (body[0] == '[' || body[0] == '{')) {
+                HANDLE hOut = CreateFileW(filePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (hOut != INVALID_HANDLE_VALUE) {
+                    DWORD written = 0;
+                    WriteFile(hOut, body, (DWORD)bodyLen, &written, NULL);
+                    CloseHandle(hOut);
+                }
             }
             const char *okResp = 
                 "HTTP/1.1 200 OK\r\n"
@@ -307,14 +332,19 @@ static DWORD WINAPI ClientThread(LPVOID lpParam) {
                     "Connection: close\r\n\r\nnull";
                 send(client, emptyResp, (int)strlen(emptyResp), 0);
             }
-        } else if (strcmp(method, "POST") == 0 && headerEnd) {
-            char *body = headerEnd + 4;
-            int bodyLen = totalRead - (int)(body - req);
-            HANDLE hOut = CreateFileW(filePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (hOut != INVALID_HANDLE_VALUE) {
-                DWORD written = 0;
-                WriteFile(hOut, body, (DWORD)bodyLen, &written, NULL);
-                CloseHandle(hOut);
+        } else if (strcmp(method, "POST") == 0 && headerOffset >= 0) {
+            char *body = req + headerOffset;
+            size_t bodyLen = totalRead - (size_t)headerOffset;
+            if (expectedContentLength >= 0 && (size_t)expectedContentLength < bodyLen) {
+                bodyLen = (size_t)expectedContentLength;
+            }
+            if (bodyLen > 0 && (body[0] == '{' || body[0] == '[')) {
+                HANDLE hOut = CreateFileW(filePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (hOut != INVALID_HANDLE_VALUE) {
+                    DWORD written = 0;
+                    WriteFile(hOut, body, (DWORD)bodyLen, &written, NULL);
+                    CloseHandle(hOut);
+                }
             }
             const char *okResp =
                 "HTTP/1.1 200 OK\r\n"
@@ -559,14 +589,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     Sleep(150);
 
     // Launch browser and obtain process handle
+    DWORD launchTick = GetTickCount();
     HANDLE hBrowserProc = launch_browser(g_port);
 
-    // Wait until user closes the application window
+    // Wait until user closes the application window.
+    // Note: If Edge/Chrome was already open, the spawned process delegates the window and exits in <5s;
+    // in that case keep the local server alive so disk persistence (/api/user_books) continues working.
     if (hBrowserProc) {
         WaitForSingleObject(hBrowserProc, INFINITE);
         CloseHandle(hBrowserProc);
+        if ((GetTickCount() - launchTick) < 5000 && hServer) {
+            WaitForSingleObject(hServer, INFINITE);
+        }
     } else if (hServer) {
-        // Fallback if browser process handle couldn't be tracked
         WaitForSingleObject(hServer, INFINITE);
     }
 

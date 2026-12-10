@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { LegalBranch, LegalBook, BookPage } from '../types/library';
 import { parseBookFile } from '../services/pdfParser';
+import { StorageService } from '../services/storage';
 import {
   Upload,
   FileText,
@@ -39,6 +40,7 @@ interface ExtractedDraftBook {
   totalPages: number;
   pages: BookPage[];
   isScanned: boolean;
+  pdfBuffer?: ArrayBuffer;
 }
 
 const SUPPORTED_BOOK_EXT = /\.(pdf|txt)$/i;
@@ -185,7 +187,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
     setIsProcessing(true);
     setProgressPercent(0);
     const parsedList: ExtractedDraftBook[] = [];
-    let failedCount = 0;
+    const failedFiles: Array<{ name: string; reason: string }> = [];
 
     for (let f = 0; f < validEntries.length; f++) {
       const { file, relPath } = validEntries[f];
@@ -212,29 +214,14 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
           edition: result.edition,
           totalPages: result.pages.length,
           pages: result.pages,
-          isScanned: result.isScanned
+          isScanned: result.isScanned,
+          pdfBuffer: result.pdfBuffer
         });
-      } catch (err) {
-        failedCount++;
-        const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
-        parsedList.push({
-          file,
-          relativePath: relPath,
-          subFolderBranch: extractSubFolderBranchName(relPath),
-          title: cleanName || file.name,
-          author: 'مؤلف قانوني غير محدد',
-          publisher: 'دار نشر قانونية',
-          year: new Date().getFullYear().toString(),
-          edition: 'الطبعة الأولى',
-          totalPages: 1,
-          pages: [
-            {
-              pageNumber: 1,
-              chapterTitle: 'صفحة البداية',
-              text: `محتوى الملف القانوني: ${cleanName || file.name}. (تعذر استخراج النص بالكامل آلياً؛ الملف مدرج في الفهرس).`
-            }
-          ],
-          isScanned: true
+      } catch (err: any) {
+        console.error(`Failed to parse book file "${file.name}":`, err);
+        failedFiles.push({
+          name: file.name,
+          reason: err?.message || 'ملف تالف أو محمي بكلمة مرور أو تعذر فتحه'
         });
       }
     }
@@ -245,11 +232,18 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
     setIsProcessing(false);
     setProgressText('');
 
-    if (ignoredCount > 0 || failedCount > 0) {
+    if (parsedList.length === 0 && failedFiles.length > 0) {
+      setStatusMessage({
+        type: 'error',
+        text: `تعذرت قراءة الملف (${failedFiles[0].name}): ${failedFiles[0].reason}. لم تتم إضافة أي كتاب وهمي؛ يرجى التحقق من سلامة الملف أو صيغته.`
+      });
+    } else if (ignoredCount > 0 || failedFiles.length > 0) {
       const notes: string[] = [];
-      if (ignoredCount > 0) notes.push(`تم استبعاد ${ignoredCount} ملفاً غير مدعوم (صور/ملفات نظام)`);
-      if (failedCount > 0) notes.push(`تم إدراج ${failedCount} ملفاً ببيانات أولية لتعذر تفكيك نصها`);
-      setStatusMessage({ type: 'info', text: notes.join(' • ') });
+      if (ignoredCount > 0) notes.push(`تم استبعاد ${ignoredCount} ملفاً غير مدعوم`);
+      if (failedFiles.length > 0) {
+        notes.push(`تعذر فتح ${failedFiles.length} ملف (${failedFiles.map(x => x.name).join('، ')})`);
+      }
+      setStatusMessage({ type: failedFiles.length > 0 ? 'warning' : 'info', text: notes.join(' • ') });
     }
   };
 
@@ -335,6 +329,8 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
       branchByNameMap.set(br.name.trim().toLowerCase(), br.id);
     }
 
+    const pdfEntries: Array<{ id: string; data: ArrayBuffer; fileName: string }> = [];
+
     const newBooks: LegalBook[] = extractedBooks.map((b, idx) => {
       let targetBranchId = selectedBranchId;
 
@@ -361,8 +357,14 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
         createdBranches.find(br => br.id === targetBranchId)?.name ||
         'قانون';
 
+      const bookId = `book-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`;
+      const hasPdfBinary = !!(b.pdfBuffer && b.pdfBuffer.byteLength > 0);
+      if (hasPdfBinary && b.pdfBuffer) {
+        pdfEntries.push({ id: bookId, data: b.pdfBuffer, fileName: b.file.name });
+      }
+
       return {
-        id: `book-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`,
+        id: bookId,
         title: b.title.trim() || 'كتاب قانوني بدون عنوان',
         author: b.author.trim() || 'مؤلف غير محدد',
         branchId: targetBranchId,
@@ -371,6 +373,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
         edition: b.edition.trim() || 'الطبعة الأولى',
         totalPages: b.totalPages,
         pages: b.pages,
+        hasPdfBinary,
         isScanned: b.isScanned,
         createdAt: Date.now() + idx,
         pdfFileName: b.file.name,
@@ -381,6 +384,9 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
     setIsSaving(true);
     setStatusMessage(null);
     try {
+      if (pdfEntries.length > 0) {
+        await StorageService.saveBookPdfBatch(pdfEntries);
+      }
       if (onAddBooks) {
         await onAddBooks(newBooks, createdBranches.length > 0 ? createdBranches : undefined);
       } else if (onAddBook) {
@@ -719,7 +725,11 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
 
               {/* Sample extracted text snippet */}
               <div className="bg-[#0b0c10] border border-[#242634] p-3 rounded-lg space-y-1">
-                <span className="text-[11px] text-gray-400 font-semibold">عينة من نص الصفحة الأولى:</span>
+                <span className="text-[11px] text-gray-400 font-semibold">
+                  {currentBook.isScanned && currentBook.pdfBuffer
+                    ? 'ملف PDF مصور — سيتم حفظ صفحات الملف الأصلية كاملةً وعرضها مباشرة داخل القارئ:'
+                    : 'عينة من نص الصفحة الأولى:'}
+                </span>
                 <p className="text-xs text-gray-300 font-amiri line-clamp-3 leading-relaxed">
                   {currentBook.pages[0]?.text || '—'}
                 </p>

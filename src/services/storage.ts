@@ -4,7 +4,7 @@ import { INITIAL_BRANCHES, INITIAL_BOOKS } from '../data/initialData';
 import { buildInitialAgendaData } from '../data/initialAgendaData';
 
 const DB_NAME = 'ShamelaLegalLibraryDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORE_BRANCHES = 'branches';
 const STORE_BOOKS = 'books';
@@ -12,6 +12,7 @@ const STORE_BOOKMARKS = 'bookmarks';
 const STORE_NOTES = 'notes';
 const STORE_HISTORY = 'search_history';
 const STORE_AGENDA = 'agenda';
+const STORE_PDF_FILES = 'pdf_files';
 
 // Open IndexedDB connection with schema creation
 function openDB(): Promise<IDBDatabase> {
@@ -42,6 +43,9 @@ function openDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_AGENDA)) {
         db.createObjectStore(STORE_AGENDA, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PDF_FILES)) {
+        db.createObjectStore(STORE_PDF_FILES, { keyPath: 'id' });
       }
     };
 
@@ -115,6 +119,21 @@ async function idbPut<T extends { id: string }>(storeName: string, item: T): Pro
     });
   } catch (err) {
     console.warn(`IndexedDB put failed for ${storeName}`, err);
+    if (storeName === STORE_PDF_FILES) {
+      throw err instanceof Error ? err : new Error('تعذر حفظ ملف PDF في قاعدة البيانات المحلية');
+    }
+    try {
+      const existingRaw = localStorage.getItem(`shamela_${storeName}`);
+      const existing: T[] = existingRaw ? JSON.parse(existingRaw) : [];
+      const mergedMap = new Map<string, T>();
+      if (Array.isArray(existing)) {
+        for (const row of existing) mergedMap.set(row.id, row);
+      }
+      mergedMap.set(item.id, item);
+      localStorage.setItem(`shamela_${storeName}`, JSON.stringify(Array.from(mergedMap.values())));
+    } catch (lsErr) {
+      throw err instanceof Error ? err : new Error(String(lsErr || 'فشل الحفظ في قاعدة البيانات المحلية'));
+    }
   }
 }
 
@@ -282,12 +301,12 @@ export const StorageService = {
   async saveBooks(books: LegalBook[]): Promise<void> {
     await idbPutBatch(STORE_BOOKS, books);
 
-    // Save custom user-added books into localStorage backup
+    // Save custom user-added books backup into localStorage (without duplicating full array if unnecessary)
     try {
       const defaultIds = new Set(INITIAL_BOOKS.map(b => b.id));
       const customOnly = books.filter(b => !defaultIds.has(b.id));
+      localStorage.removeItem(`shamela_${STORE_BOOKS}`);
       localStorage.setItem('shamela_custom_books_backup', JSON.stringify(customOnly));
-      localStorage.setItem(`shamela_${STORE_BOOKS}`, JSON.stringify(books));
     } catch {}
 
     // Sync to disk file via launcher API
@@ -310,15 +329,39 @@ export const StorageService = {
     try {
       const defaultIds = new Set(INITIAL_BOOKS.map(b => b.id));
       const customOnly = updated.filter(b => !defaultIds.has(b.id));
+      localStorage.removeItem(`shamela_${STORE_BOOKS}`);
       localStorage.setItem('shamela_custom_books_backup', JSON.stringify(customOnly));
-      localStorage.setItem(`shamela_${STORE_BOOKS}`, JSON.stringify(updated));
     } catch {}
     await syncToDiskFile('/api/user_books', updated);
     return updated;
   },
 
+  async saveBookPdfBatch(entries: Array<{ id: string; data: ArrayBuffer; fileName: string }>): Promise<void> {
+    if (entries.length === 0) return;
+    await idbPutBatch(STORE_PDF_FILES, entries);
+  },
+
+  async getBookPdf(bookId: string): Promise<ArrayBuffer | null> {
+    try {
+      const db = await openDB();
+      return await new Promise<ArrayBuffer | null>((resolve, reject) => {
+        const tx = db.transaction(STORE_PDF_FILES, 'readonly');
+        const store = tx.objectStore(STORE_PDF_FILES);
+        const req = store.get(bookId);
+        req.onsuccess = () => {
+          const rec = req.result as { id: string; data: ArrayBuffer } | undefined;
+          resolve(rec?.data || null);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  },
+
   async deleteBook(bookId: string): Promise<void> {
     await idbDelete(STORE_BOOKS, bookId);
+    await idbDelete(STORE_PDF_FILES, bookId);
     const current = await this.getBooks();
     const updated = current.filter(b => b.id !== bookId);
     await this.saveBooks(updated);
@@ -496,6 +539,8 @@ export const StorageService = {
       tx1.objectStore(STORE_BRANCHES).clear();
       const tx2 = db.transaction(STORE_BOOKS, 'readwrite');
       tx2.objectStore(STORE_BOOKS).clear();
+      const tx3 = db.transaction(STORE_PDF_FILES, 'readwrite');
+      tx3.objectStore(STORE_PDF_FILES).clear();
     } catch {}
     await idbPutBatch(STORE_BRANCHES, INITIAL_BRANCHES);
     await idbPutBatch(STORE_BOOKS, INITIAL_BOOKS);

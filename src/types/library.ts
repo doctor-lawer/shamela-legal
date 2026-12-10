@@ -25,6 +25,7 @@ export interface LegalBook {
   pages: BookPage[];
   pdfDataUrl?: string; // Stored locally for PDF rendering
   pdfFileName?: string;
+  hasPdfBinary?: boolean; // Raw PDF binary stored in IndexedDB pdf_files store
   isScanned?: boolean;
   notes?: string;
   createdAt: number;

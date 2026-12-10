@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1c1b18" />
+      <stop offset="100%" stop-color="#090a0c" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fceda2" />
+      <stop offset="50%" stop-color="#d4af37" />
+      <stop offset="100%" stop-color="#996515" />
+    </linearGradient>
+    <filter id="goldShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#d4af37" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="100" fill="url(#bgGlow)" stroke="#d4af37" stroke-width="6"/>
+  
+  <!-- Outer decorative border -->
+  <rect x="24" y="24" width="464" height="464" rx="84" fill="none" stroke="#d4af37" stroke-width="2" stroke-dasharray="10 6" opacity="0.4"/>
+  
+  <!-- Scales of Justice + Legal Open Book -->
+  <g transform="translate(256, 256)" filter="url(#goldShadow)">
+    <!-- Central Pillar -->
+    <path d="M-6 -140 L6 -140 L4 80 L-4 80 Z" fill="url(#goldGrad)" />
+    <!-- Pillar Finial -->
+    <circle cx="0" cy="-148" r="14" fill="url(#goldGrad)" />
+    <circle cx="0" cy="-148" r="6" fill="#090a0c" />
+    
+    <!-- Balance Beam -->
+    <path d="M-130 -105 Q0 -120 130 -105 Q0 -95 -130 -105 Z" fill="url(#goldGrad)" />
+    
+    <!-- Left Scale -->
+    <line x1="-110" y1="-105" x2="-140" y2="-40" stroke="url(#goldGrad)" stroke-width="3" />
+    <line x1="-110" y1="-105" x2="-80" y2="-40" stroke="url(#goldGrad)" stroke-width="3" />
+    <path d="M-146 -40 Q-110 -20 -74 -40 Z" fill="url(#goldGrad)" />
+    
+    <!-- Right Scale -->
+    <line x1="110" y1="-105" x2="80" y2="-40" stroke="url(#goldGrad)" stroke-width="3" />
+    <line x1="110" y1="-105" x2="140" y2="-40" stroke="url(#goldGrad)" stroke-width="3" />
+    <path d="M74 -40 Q110 -20 146 -40 Z" fill="url(#goldGrad)" />
+
+    <!-- Open Legal Book at Bottom -->
+    <g transform="translate(0, 95)">
+      <!-- Left Page -->
+      <path d="M-10 -20 C-50 -35 -120 -30 -140 -10 C-140 40 -130 50 -10 40 Z" fill="#18181b" stroke="url(#goldGrad)" stroke-width="4" />
+      <!-- Right Page -->
+      <path d="M10 -20 C50 -35 120 -30 140 -10 C140 40 130 50 10 40 Z" fill="#18181b" stroke="url(#goldGrad)" stroke-width="4" />
+      <!-- Spine -->
+      <path d="M-10 -20 L0 -24 L10 -20 L10 40 L0 44 L-10 40 Z" fill="url(#goldGrad)" />
+      
+      <!-- Page text lines hint -->
+      <line x1="-115" y1="5" x2="-35" y2="-5" stroke="#d4af37" stroke-width="2.5" opacity="0.7"/>
+      <line x1="-115" y1="18" x2="-45" y2="10" stroke="#d4af37" stroke-width="2.5" opacity="0.7"/>
+      <line x1="-110" y1="30" x2="-55" y2="24" stroke="#d4af37" stroke-width="2.5" opacity="0.7"/>
+      
+      <line x1="35" y1="-5" x2="115" y2="5" stroke="#d4af37" stroke-width="2.5" opacity="0.7"/>
+      <line x1="45" y1="10" x2="115" y2="18" stroke="#d4af37" stroke-width="2.5" opacity="0.7"/>
+      <line x1="55" y1="24" x2="110" y2="30" stroke="#d4af37" stroke-width="2.5" opacity="0.7"/>
+    </g>
+  </g>
+</svg>

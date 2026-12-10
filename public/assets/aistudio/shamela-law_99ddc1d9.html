@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المكتبة الشاملة القانونية</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #070709;
+      --bg-panel: #101015;
+      --bg-card: #16161e;
+      --gold: #d4af37;
+      --gold-bright: #f5d76e;
+      --gold-dim: #8f7322;
+      --text-main: #f2e8cf;
+      --text-muted: #b0a489;
+      --glow-white: 0 0 8px rgba(255, 255, 255, 0.45), inset 0 0 4px rgba(255, 255, 255, 0.15);
+      --glow-red: 0 0 10px rgba(255, 45, 45, 0.65), inset 0 0 5px rgba(255, 45, 45, 0.25);
+      --border-white: 1px solid rgba(255, 255, 255, 0.72);
+      --border-red: 1px solid rgba(255, 60, 60, 0.85);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Traditional Arabic", "Amiri", "Tahoma", sans-serif;
+      background: radial-gradient(circle at top, #15141c 0%, var(--bg-dark) 65%);
+      color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .top-menubar {
+      background: #050507; border-bottom: var(--border-red); box-shadow: var(--glow-red);
+      padding: 6px 14px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { color: var(--gold-bright); font-weight: bold; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+    .menu-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toolbar {
+      background: linear-gradient(180deg, #171720, #0d0d12); border-bottom: var(--border-white);
+      box-shadow: var(--glow-white); padding: 8px 12px; display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .btn {
+      background: #121218; color: var(--gold-bright); border: var(--border-white);
+      box-shadow: 0 0 5px rgba(255,255,255,0.22); padding: 6px 12px; border-radius: 5px;
+      cursor: pointer; font-family: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover, .btn.active { border: var(--border-red); box-shadow: var(--glow-red); color: #fff; background: #1d1215; }
+    .btn-gold { background: linear-gradient(135deg, #a6821c, #e5c158); color: #09090b; font-weight: bold; border: 1px solid #fff; }
+    .tabs-bar {
+      background: #0b0b0f; border-bottom: 1px solid var(--gold-dim); padding: 4px 12px 0;
+      display: flex; gap: 6px; overflow-x: auto; min-height: 36px;
+    }
+    .tab {
+      background: #15151d; color: var(--text-muted); border: var(--border-white); border-bottom: none;
+      border-radius: 6px 6px 0 0; padding: 5px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap;
+    }
+    .tab.active { background: #1e1718; color: var(--gold-bright); border: var(--border-red); border-bottom: none; }
+    .tab-close { color: #ff6b6b; font-weight: bold; cursor: pointer; }
+    .workspace { flex: 1; display: flex; overflow: hidden; padding: 10px; gap: 10px; }
+    .panel {
+      background: var(--bg-panel); border: var(--border-white); box-shadow: var(--glow-white);
+      border-radius: 8px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .panel.red-focus { border: var(--border-red); box-shadow: var(--glow-red); }
+    .panel-header {
+      background: linear-gradient(90deg, #1a1510, #121219); border-bottom: 1px solid var(--gold-dim);
+      padding: 8px 12px; color: var(--gold-bright); font-weight: bold; display: flex; justify-content: space-between; align-items: center;
+    }
+    .sidebar { width: 310px; min-width: 260px; }
+    .sidebar.hidden, .tools-panel.hidden { display: none; }
+    .tools-panel { width: 280px; min-width: 240px; }
+    .tree-tabs { display: flex; border-bottom: 1px solid #333; background: #0b0b10; }
+    .tree-tab { flex: 1; text-align: center; padding: 7px 4px; cursor: pointer; color: var(--text-muted); font-size: 13px; border-bottom: 2px solid transparent; }
+    .tree-tab.active { color: var(--gold-bright); border-bottom: 2px solid #ff4242; background: #171316; }
+    .sidebar-content { flex: 1; overflow-y: auto; padding: 10px; }
+    .branch-box { border: 1px solid rgba(212, 175, 55, 0.35); border-radius: 6px; margin-bottom: 8px; background: var(--bg-card); }
+    .branch-title { padding: 7px 10px; cursor: pointer; color: var(--gold); font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    .book-item { padding: 6px 14px; border-top: 1px dashed rgba(255,255,255,0.12); cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .book-item:hover { background: rgba(255, 50, 50, 0.14); color: #fff; }
+    .book-meta { font-size: 12px; color: var(--text-muted); }
+    .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .reader-container { flex: 1; display: flex; overflow: hidden; gap: 10px; }
+    .book-toc { width: 210px; background: #0d0d12; border-left: 1px solid rgba(255,255,255,0.2); overflow-y: auto; padding: 8px; }
+    .toc-item { padding: 5px 8px; cursor: pointer; border-radius: 4px; font-size: 14px; color: var(--text-muted); }
+    .toc-item:hover, .toc-item.active { background: rgba(212, 175, 55, 0.15); color: var(--gold-bright); }
+    .reader-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .page-controls { background: #0c0c11; padding: 6px 12px; border-bottom: 1px solid rgba(255,255,255,0.18); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .page-text { flex: 1; overflow-y: auto; padding: 24px 32px; font-size: 21px; line-height: 2; background: radial-gradient(circle at center, #14141b, #0b0b0f); color: #f4ebd0; text-align: justify; white-space: pre-wrap; }
+    mark { background: rgba(255, 50, 50, 0.38); color: #fff; border: 1px solid #ff5555; padding: 0 3px; border-radius: 3px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.84); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .search-modal { width: 960px; max-width: 98vw; height: 86vh; background: #0d0d13; border: var(--border-red); box-shadow: var(--glow-red); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+    .import-modal { width: 640px; max-width: 96vw; background: #0d0d13; border: var(--border-red); box-shadow: var(--glow-red); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+    .import-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; max-height: 82vh; }
+    .search-form { padding: 12px 16px; background: #14141c; border-bottom: 1px solid var(--gold-dim); display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    input, select, textarea { background: #08080c; color: #fff; border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; padding: 7px 10px; font-family: inherit; font-size: 15px; width: 100%; }
+    input[type="checkbox"], input[type="radio"] { width: auto; }
+    .search-options { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 14px; color: var(--gold-bright); }
+    .search-results { flex: 1; overflow-y: auto; padding: 12px; }
+    .result-row { background: #15151e; border: 1px solid rgba(255,255,255,0.28); border-radius: 6px; padding: 10px 14px; margin-bottom: 8px; cursor: pointer; }
+    .result-row:hover { border: var(--border-red); box-shadow: var(--glow-red); }
+    .result-source { color: var(--gold-bright); font-weight: bold; font-size: 14px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .progress-wrap { background: #1a1a22; border: 1px solid var(--gold-dim); border-radius: 6px; overflow: hidden; height: 22px; display: none; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #a6821c, #ff4545); transition: width 0.2s; }
+    .statusbar { background: #060608; border-top: 1px solid var(--gold-dim); padding: 4px 14px; font-size: 13px; color: var(--gold); display: flex; justify-content: space-between; }
+    .badge { background: rgba(212, 175, 55, 0.18); border: 1px solid var(--gold-dim); color: var(--gold-bright); padding: 1px 7px; border-radius: 10px; font-size: 12px; }
+    .mini-btn { background: transparent; border: 1px solid rgba(255,255,255,0.35); color: var(--gold-bright); border-radius: 4px; cursor: pointer; font-size: 12px; padding: 2px 6px; }
+    .toast { position: fixed; bottom: 36px; left: 20px; background: #191214; color: var(--gold-bright); border: var(--border-red); box-shadow: var(--glow-red); padding: 8px 16px; border-radius: 6px; display: none; z-index: 2000; }
+    .drop-box { border: 1px dashed var(--gold); border-radius: 8px; padding: 12px; background: #121219; display: flex; flex-direction: column; gap: 8px; }
+  </style>
+</head>
+<body>
+
+  <div class="top-menubar">
+    <div class="brand">⚖️ المكتبة الشاملة القانونية <span class="badge">استيراد ذكي + OCR</span></div>
+    <div class="menu-actions">
+      <button class="btn" onclick="toggleSidebar()">📚 الفهرس العلمي</button>
+      <button class="btn btn-gold" onclick="openSearchModal()">🔍 بحث قانوني متقدم</button>
+      <button class="btn" onclick="toggleTools()">🧰 أدوات الباحث</button>
+      <button class="btn" onclick="createBranchPrompt()">➕ فرع جديد</button>
+      <button class="btn btn-gold" onclick="openImportModal()">📂 إضافة كتاب أو مجلد</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn" id="btnBackToSearch" style="display:none" onclick="openSearchModal()">↩️ العودة لنتائج البحث</button>
+    <button class="btn" onclick="toggleFavoriteCurrent()">⭐ المفضلة</button>
+    <button class="btn" onclick="addBookmarkCurrent()">🔖 علامة مرجعية</button>
+    <button class="btn" onclick="copyWithCitation()">📋 نسخ بالتوثيق</button>
+    <button class="btn" onclick="toggleTashkeel()">أَ/ا التشكيل</button>
+    <button class="btn" onclick="viewOriginalPDF()">📑 عرض PDF الأصلي</button>
+  </div>
+
+  <div class="tabs-bar" id="tabsBar"></div>
+
+  <div class="workspace">
+    <aside class="panel sidebar" id="sidebar">
+      <div class="panel-header"><span>فهرس الكتب القانونية</span><button class="mini-btn" onclick="toggleSidebar()">✖</button></div>
+      <div class="tree-tabs">
+        <div class="tree-tab active" onclick="setIndexMode('branches', this)">الفروع</div>
+        <div class="tree-tab" onclick="setIndexMode('authors', this)">المؤلفون</div>
+        <div class="tree-tab" onclick="setIndexMode('publishers', this)">الناشرون</div>
+      </div>
+      <div class="sidebar-content" id="indexTree"></div>
+    </aside>
+
+    <main class="main-area">
+      <section class="panel red-focus" style="flex:1;">
+        <div class="panel-header"><span id="readerTitle">اختر كتابًا</span><span id="readerMeta" class="badge">جاهز</span></div>
+        <div class="reader-container">
+          <div class="book-toc" id="bookToc"></div>
+          <div class="reader-body">
+            <div class="page-controls">
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button class="btn" onclick="goToPage(0)">⏮ الأول</button>
+                <button class="btn" onclick="prevPage()">▶ السابق</button>
+                <span>صفحة <input type="number" id="pageInput" style="width:65px; text-align:center;" onchange="jumpToInputPage()" /> من <span id="totalPages">0</span></span>
+                <button class="btn" onclick="nextPage()">التالي ◀</button>
+                <button class="btn" onclick="goToLastPage()">الأخير ⏭</button>
+              </div>
+              <div id="chapterLabel" style="color:var(--gold-bright); font-size:14px;"></div>
+            </div>
+            <div class="page-text" id="pageText"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="panel tools-panel" id="toolsPanel">
+      <div class="panel-header"><span>أدوات الباحث</span><button class="mini-btn" onclick="toggleTools()">✖</button></div>
+      <div class="tree-tabs">
+        <div class="tree-tab active" onclick="setToolTab('notes', this)">ملاحظات</div>
+        <div class="tree-tab" onclick="setToolTab('bookmarks', this)">علامات</div>
+        <div class="tree-tab" onclick="setToolTab('favorites', this)">مفضلة</div>
+        <div class="tree-tab" onclick="setToolTab('history', this)">السجل</div>
+      </div>
+      <div class="sidebar-content" id="toolsContent"></div>
+    </aside>
+  </div>
+
+  <div class="statusbar">
+    <span id="statusLeft">جاري التحميل...</span>
+    <span id="statusRight">أسود × ذهبي | التعرّف التلقائي على بيانات الكتب مفعل</span>
+  </div>
+
+  <!-- نافذة البحث -->
+  <div class="modal-backdrop" id="searchModal">
+    <div class="search-modal">
+      <div class="panel-header"><span>🔍 محرك البحث القانوني المتقدم</span><button class="mini-btn" onclick="closeSearchModal()">✖ إغلاق</button></div>
+      <div class="search-form">
+        <input type="text" id="searchQuery" placeholder="اكتب النص القانوني..." onkeydown="if(event.key==='Enter') runSearch()" />
+        <button class="btn btn-gold" onclick="runSearch()">بحث الآن</button>
+        <div class="search-options">
+          <label>النطاق:
+            <select id="searchScope" onchange="updateBookSelect()" style="width:auto;">
+              <option value="all">جميع الكتب</option>
+              <option value="branch">فرع محدد</option>
+              <option value="book">كتاب بعينه</option>
+            </select>
+          </label>
+          <select id="scopeTarget" style="display:none; width:auto;"></select>
+          <label>النمط:
+            <select id="searchMode" style="width:auto;">
+              <option value="all_words">جميع الكلمات (و)</option>
+              <option value="exact">العبارة كاملة</option>
+              <option value="any_word">أي كلمة (أو)</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="ignoreDiacritics" checked /> تجاهل التشكيل وتوحيد الهمزات</label>
+        </div>
+      </div>
+      <div style="padding:6px 16px; background:#0b0b0f; border-bottom:1px solid #333; color:var(--gold); font-size:13px;" id="searchStats">أدخل عبارة البحث</div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- نافذة استيراد كتاب أو مجلد كامل (باختيار الفرع فقط) -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="import-modal">
+      <div class="panel-header">
+        <span>📂 إضافة كتاب أو مجلد كتب (تعرّف تلقائي على البيانات)</span>
+        <button class="mini-btn" onclick="closeImportModal()">✖ إغلاق</button>
+      </div>
+      <div class="import-body">
+        <label style="color:var(--gold-bright); font-weight:bold;">
+          1. اختر الفرع القانوني فقط:
+          <select id="impBranch" style="margin-top:4px;"></select>
+        </label>
+
+        <div class="drop-box">
+          <strong style="color:var(--gold-bright);">2. اختر كتابًا (أو عدة كتب) أو مجلدًا كاملًا:</strong>
+          <label>📄 اختيار ملف أو عدة ملفات (PDF / TXT):
+            <input type="file" id="impFiles" accept=".pdf,.txt" multiple onchange="previewSelectedFiles(this.files)" />
+          </label>
+          <label>📁 أو اختيار مجلد كامل من الكتب:
+            <input type="file" id="impFolder" webkitdirectory directory multiple onchange="previewSelectedFiles(this.files)" />
+          </label>
+          <div id="selectedFilesCount" style="color:var(--gold); font-size:13px;">لم يتم اختيار ملفات بعد.</div>
+        </div>
+
+        <label style="color:var(--gold-bright); font-size:14px;">
+          <input type="checkbox" id="usePythonServer" />
+          استخدام خادم Python المحلي (<code>http://127.0.0.1:8000</code>) — <strong>موصى به لدقة عربية عالية وحفظ في SQLite</strong>
+        </label>
+
+        <div style="font-size:13px; color:var(--text-muted); line-height:1.6;">
+          • سيتعرف البرنامج تلقائيًا على <strong>العنوان، المؤلف، الناشر، وسنة النشر</strong> من ملف الـ PDF.<br>
+          • عند اكتشاف نص عربي مشوّه (مستطيلات أو حروف مقطعة) سيتم تحويل الصفحة للـ <strong>OCR العربي</strong> تلقائيًا.
+        </div>
+
+        <div id="impStatus" style="color:var(--gold-bright); font-size:14px;"></div>
+        <div class="progress-wrap" id="impProgressWrap"><div class="progress-bar" id="impProgressBar"></div></div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button class="btn" onclick="closeImportModal()">إلغاء</button>
+          <button class="btn btn-gold" id="btnStartImport" onclick="startSmartImport()">🚀 بدء الاستيراد التلقائي</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const defaultBranches = [
+      { id: "civil", name: "القانون المدني" },
+      { id: "criminal", name: "القانون الجنائي" },
+      { id: "procedure", name: "المرافعات والإثبات" },
+      { id: "admin", name: "القانون الإداري" }
+    ];
+    const defaultBooks = [
+      {
+        id: "b1", title: "الوسيط في شرح القانون المدني", branchId: "civil",
+        author: "د. عبد الرزاق السنهوري", publisher: "دار النهضة العربية", year: "1998",
+        pages: [{ num: 1, chapter: "العقد وأركانه", text: "العَقْدُ تَوافُقُ إِرادَتَيْنِ على إحداثِ أَثَرٍ قانُونِيٍّ.", footnote: "" }]
+      }
+    ];
+
+    let branches = JSON.parse(localStorage.getItem("sh_law_branches") || "null") || defaultBranches;
+    let books = [...defaultBooks];
+    let pendingFiles = [];
+
+    // IndexedDB
+    let db = null;
+    function initIndexedDB() {
+      return new Promise(resolve => {
+        const req = indexedDB.open("ShamelaLawDB_v2", 1);
+        req.onupgradeneeded = e => { e.target.result.createObjectStore("imported_books", { keyPath: "id" }); };
+        req.onsuccess = e => {
+          db = e.target.result;
+          db.transaction("imported_books", "readonly").objectStore("imported_books").getAll().onsuccess = ev => {
+            books = [...defaultBooks, ...(ev.target.result || [])];
+            resolve();
+          };
+        };
+        req.onerror = () => resolve();
+      });
+    }
+    function saveBookToDB(bookObj) {
+      return new Promise(resolve => {
+        if (!db) return resolve();
+        const tx = db.transaction("imported_books", "readwrite");
+        tx.objectStore("imported_books").put(bookObj);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    let indexMode = "branches", toolTab = "notes", openTabs = [], activeBookId = null, showTashkeel = true, lastHighlightTerms = [];
+    const storage = {
+      get: (k, def) => JSON.parse(localStorage.getItem("sh_law_" + k) || JSON.stringify(def)),
+      set: (k, v) => localStorage.setItem("sh_law_" + k, JSON.stringify(v))
+    };
+    let favorites = storage.get("favorites", []), bookmarks = storage.get("bookmarks", []), notes = storage.get("notes", []), searchHistory = storage.get("history", []);
+
+    function stripTashkeel(t) { return (t || "").replace(/[\u064B-\u065F\u0670]/g, ""); }
+    function normalizeArabic(t) {
+      return stripTashkeel(t).normalize("NFKC").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+    }
+    function notify(msg) {
+      const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
+      clearTimeout(window._toastTimer); window._toastTimer = setTimeout(() => t.style.display = "none", 3000);
+    }
+
+    // ================== كشف المستطيلات الرأسية والترميز المعطوب ==================
+    function isArabicTextValid(raw) {
+      if (!raw || raw.trim().length < 25) return false;
+      const text = raw.normalize("NFKC");
+      const nonSpace = text.replace(/\s+/g, "");
+      if (!nonSpace.length) return false;
+
+      // محارف الاستبدال ومنطقة الاستخدام الخاص (هي التي تظهر كمستطيلات رأسية)
+      const badChars = (text.match(/[\uFFFD\uE000-\uF8FF\u25A0-\u25FF]/g) || []).length;
+      if (badChars / nonSpace.length > 0.03) return false;
+
+      // نسبة الأحرف العربية الصحيحة
+      const arabicChars = (text.match(/[\u0621-\u064A]/g) || []).length;
+      if (arabicChars / nonSpace.length < 0.35) return false;
+
+      // فحص الحروف المقطعة أو العمودية (متوسط طول الكلمة صغير جدًا)
+      const words = text.trim().split(/\s+/);
+      const avgWordLen = nonSpace.length / (words.length || 1);
+      if (words.length > 15 && avgWordLen < 2.2) return false;
+
+      return true;
+    }
+
+    // إعادة تجميع نص PDF.js حسب الأسطر (Y) ومن اليمين لليسار (X)
+    function assemblePdfLines(items) {
+      if (!items || !items.length) return "";
+      const lines = {};
+      items.forEach(it => {
+        if (!it.str || !it.str.trim()) return;
+        const y = Math.round(it.transform[5] / 6) * 6;
+        if (!lines[y]) lines[y] = [];
+        lines[y].push({ x: it.transform[4], str: it.str });
+      });
+      const sortedY = Object.keys(lines).map(Number).sort((a, b) => b - a);
+      return sortedY.map(y =>
+        lines[y].sort((a, b) => b.x - a.x).map(w => w.str).join(" ")
+      ).join("\n").normalize("NFKC");
+    }
+
+    // استخراج بيانات الكتاب تلقائيًا
+    async function detectBookMetadata(pdfDoc, firstPages, fileName) {
+      let title = fileName.replace(/\.(pdf|txt)$/i, "").replace(/[_]+/g, " ").trim();
+      let author = "غير محدد";
+      let publisher = "غير محدد";
+      let year = "—";
+
+      if (pdfDoc) {
+        try {
+          const meta = await pdfDoc.getMetadata();
+          if (meta && meta.info) {
+            if (meta.info.Title && isArabicTextValid(meta.info.Title)) title = meta.info.Title.normalize("NFKC").trim();
+            if (meta.info.Author && isArabicTextValid(meta.info.Author)) author = meta.info.Author.normalize("NFKC").trim();
+          }
+        } catch (e) {}
+      }
+
+      const sample = firstPages.slice(0, 3).join("\n");
+      const authMatch = sample.match(/(?:تأليف|إعداد|بقلم|المؤلف|الأستاذ الدكتور|أ\.د\.|د\.)\s*[:\-]?\s*([^\n،]{4,45})/);
+      if (authMatch && author === "غير محدد") author = authMatch[1].trim();
+
+      const pubMatch = sample.match(/(?:دار|مكتبة|منشورات|مطبعة|الناشر)\s+([^\n،]{3,40})/);
+      if (pubMatch) publisher = pubMatch[0].trim();
+
+      const yearMatch = sample.match(/\b(19[5-9]\d|20[0-2]\d)\b/);
+      if (yearMatch) year = yearMatch[1];
+
+      return { title, author, publisher, year };
+    }
+
+    // ================== نافذة الاستيراد ==================
+    function openImportModal() {
+      const sel = document.getElementById("impBranch");
+      sel.innerHTML = "";
+      branches.forEach(b => sel.innerHTML += `<option value="${b.id}">${b.name}</option>`);
+      pendingFiles = [];
+      document.getElementById("selectedFilesCount").textContent = "لم يتم اختيار ملفات بعد.";
+      document.getElementById("impStatus").textContent = "";
+      document.getElementById("impProgressWrap").style.display = "none";
+      document.getElementById("importModal").classList.add("open");
+    }
+    function closeImportModal() { document.getElementById("importModal").classList.remove("open"); }
+
+    function previewSelectedFiles(fileList) {
+      pendingFiles = Array.from(fileList).filter(f => /\.(pdf|txt)$/i.test(f.name));
+      document.getElementById("selectedFilesCount").textContent = pendingFiles.length
+        ? `تم تحديد ${pendingFiles.length} كتاب جاهز للاستيراد.`
+        : "لا توجد ملفات PDF أو TXT في التحديد.";
+    }
+
+    async function startSmartImport() {
+      if (!pendingFiles.length) return alert("يرجى اختيار ملف كتاب أو مجلد يحتوي على ملفات PDF/TXT.");
+      const branchId = document.getElementById("impBranch").value;
+      const usePy = document.getElementById("usePythonServer").checked;
+      const btn = document.getElementById("btnStartImport");
+      const status = document.getElementById("impStatus");
+      const pWrap = document.getElementById("impProgressWrap");
+      const pBar = document.getElementById("impProgressBar");
+
+      btn.disabled = true;
+      pWrap.style.display = "block";
+
+      try {
+        if (usePy) {
+          for (let i = 0; i < pendingFiles.length; i++) {
+            const file = pendingFiles[i];
+            status.textContent = `[خادم Python] جاري معالجة (${i + 1}/${pendingFiles.length}): ${file.name}...`;
+            pBar.style.width = Math.round(((i + 1) / pendingFiles.length) * 100) + "%";
+
+            const fd = new FormData();
+            fd.append("file", file);
+            fd.append("branch_id", branchId);
+            const resp = await fetch("http://127.0.0.1:8000/import", { method: "POST", body: fd });
+            if (!resp.ok) throw new Error("تأكد من تشغيل server.py أولًا.");
+            const bookData = await resp.json();
+            bookData.pdfBlob = file;
+            await saveBookToDB(bookData);
+            books.push(bookData);
+          }
+        } else {
+          let ocrWorker = null;
+          for (let fIdx = 0; fIdx < pendingFiles.length; fIdx++) {
+            const file = pendingFiles[fIdx];
+            let pages = [];
+            let pdfDoc = null;
+            let pdfBlob = null;
+
+            if (file.name.toLowerCase().endsWith(".txt")) {
+              const raw = (await file.text()).normalize("NFKC");
+              for (let i = 0, p = 1; i < raw.length; i += 1800, p++) {
+                pages.push({ num: p, chapter: `صفحة ${p}`, text: raw.slice(i, i + 1800), footnote: "" });
+              }
+            } else {
+              pdfBlob = file;
+              const buf = await file.arrayBuffer();
+              pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+              const total = pdfDoc.numPages;
+
+              for (let p = 1; p <= total; p++) {
+                status.textContent = `كتاب (${fIdx + 1}/${pendingFiles.length}): ${file.name} — صفحة ${p}/${total}`;
+                pBar.style.width = Math.round((p / total) * 100) + "%";
+
+                const page = await pdfDoc.getPage(p);
+                const tc = await page.getTextContent();
+                let text = assemblePdfLines(tc.items);
+
+                // فحص جودة النص: إذا كان معطوبًا (مستطيلات) أو مصورًا، نحوله لصورة + OCR
+                if (!isArabicTextValid(text) && window.Tesseract) {
+                  status.textContent = `كتاب (${fIdx + 1}/${pendingFiles.length}) — تشغيل OCR لصفحة ${p}/${total}...`;
+                  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("ara");
+                  const viewport = page.getViewport({ scale: 2.5 });
+                  const canvas = document.createElement("canvas");
+                  canvas.width = viewport.width; canvas.height = viewport.height;
+                  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                  const res = await ocrWorker.recognize(canvas);
+                  text = (res.data.text || "").normalize("NFKC").trim();
+                }
+
+                pages.push({ num: p, chapter: `صفحة ${p}`, text: text || "[صفحة فارغة]", footnote: "" });
+              }
+            }
+
+            const meta = await detectBookMetadata(pdfDoc, pages.slice(0, 3).map(x => x.text), file.name);
+            const newBook = {
+              id: "book_" + Date.now() + "_" + fIdx,
+              title: meta.title, author: meta.author, publisher: meta.publisher, year: meta.year,
+              branchId, pages, pdfBlob
+            };
+            await saveBookToDB(newBook);
+            books.push(newBook);
+          }
+          if (ocrWorker) await ocrWorker.terminate();
+        }
+
+        renderIndexTree();
+        closeImportModal();
+        openBook(books[books.length - 1].id, 0);
+        notify(`تم استيراد ${pendingFiles.length} كتاب بنجاح!`);
+      } catch (err) {
+        status.textContent = "خطأ: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ================== الفهرس والقارئ والبحث والأدوات ==================
+    function setIndexMode(mode, el) {
+      indexMode = mode; document.querySelectorAll("#sidebar .tree-tab").forEach(t => t.classList.remove("active")); el.classList.add("active"); renderIndexTree();
+    }
+    function renderIndexTree() {
+      const container = document.getElementById("indexTree"); container.innerHTML = "";
+      let groups = [];
+      if (indexMode === "branches") groups = branches.map(br => ({ id: br.id, title: br.name, editable: true, items: books.filter(b => b.branchId === br.id) }));
+      else if (indexMode === "authors") groups = [...new Set(books.map(b => b.author || "غير محدد"))].map(a => ({ title: a, items: books.filter(b => (b.author || "غير محدد") === a) }));
+      else groups = [...new Set(books.map(b => b.publisher || "غير محدد"))].map(p => ({ title: p, items: books.filter(b => (b.publisher || "غير محدد") === p) }));
+
+      groups.forEach(g => {
+        const box = document.createElement("div"); box.className = "branch-box";
+        const titleRow = document.createElement("div"); titleRow.className = "branch-title";
+        titleRow.innerHTML = `<span>📁 ${g.title} <span class="badge">${g.items.length}</span></span>${g.editable ? `<button class="mini-btn" onclick="event.stopPropagation(); renameBranch('${g.id}')">تعديل</button>` : ""}`;
+        const list = document.createElement("div");
+        g.items.forEach(b => {
+          const item = document.createElement("div"); item.className = "book-item";
+          item.onclick = () => openBook(b.id, 0);
+          item.innerHTML = `<div><div>📘 ${b.title}</div><div class="book-meta">${b.author} • ${b.pages.length} ص</div></div>`;
+          list.appendChild(item);
+        });
+        titleRow.onclick = () => list.style.display = list.style.display === "none" ? "block" : "none";
+        box.appendChild(titleRow); box.appendChild(list); container.appendChild(box);
+      });
+      document.getElementById("statusLeft").textContent = `إجمالي الكتب: ${books.length} | الفروع: ${branches.length}`;
+    }
+
+    function createBranchPrompt() {
+      const name = prompt("اسم الفرع القانوني الجديد:"); if (!name || !name.trim()) return;
+      branches.push({ id: "br_" + Date.now(), name: name.trim() });
+      localStorage.setItem("sh_law_branches", JSON.stringify(branches)); renderIndexTree();
+    }
+    function renameBranch(id) {
+      const br = branches.find(b => b.id === id); if (!br) return;
+      const n = prompt("تعديل اسم الفرع:", br.name);
+      if (n && n.trim()) { br.name = n.trim(); localStorage.setItem("sh_law_branches", JSON.stringify(branches)); renderIndexTree(); }
+    }
+    function toggleSidebar() { document.getElementById("sidebar").classList.toggle("hidden"); }
+    function toggleTools() { document.getElementById("toolsPanel").classList.toggle("hidden"); }
+
+    function openBook(bookId, pageIndex = 0, highlightTerms = []) {
+      lastHighlightTerms = highlightTerms;
+      let tab = openTabs.find(t => t.bookId === bookId);
+      if (!tab) { tab = { bookId, pageIndex }; openTabs.push(tab); } else { tab.pageIndex = pageIndex; }
+      activeBookId = bookId; renderTabs(); renderReader(); renderTools();
+    }
+    function renderTabs() {
+      const bar = document.getElementById("tabsBar"); bar.innerHTML = "";
+      openTabs.forEach(t => {
+        const b = books.find(x => x.id === t.bookId); if (!b) return;
+        const div = document.createElement("div"); div.className = "tab" + (t.bookId === activeBookId ? " active" : "");
+        div.innerHTML = `<span onclick="switchTab('${t.bookId}')">${b.title.slice(0, 30)}</span><span class="tab-close" onclick="closeTab('${t.bookId}')">×</span>`;
+        bar.appendChild(div);
+      });
+    }
+    function switchTab(id) { activeBookId = id; renderTabs(); renderReader(); renderTools(); }
+    function closeTab(id) { openTabs = openTabs.filter(t => t.bookId !== id); if (activeBookId === id) activeBookId = openTabs.length ? openTabs[openTabs.length - 1].bookId : null; renderTabs(); renderReader(); }
+    function getCurrentTabAndBook() { const tab = openTabs.find(t => t.bookId === activeBookId); return { tab, book: tab ? books.find(b => b.id === tab.bookId) : null }; }
+
+    function highlightText(rawText, terms) {
+      let text = showTashkeel ? rawText : stripTashkeel(rawText);
+      if (!terms || !terms.length) return text;
+      terms.forEach(term => {
+        if (!term) return;
+        const cleanTerm = stripTashkeel(term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const flex = cleanTerm.split("").map(ch => ch + "[\\u064B-\\u065F\\u0670]*").join("");
+        text = text.replace(new RegExp(`(${flex})`, "gi"), "<mark>$1</mark>");
+      });
+      return text;
+    }
+
+    function renderReader() {
+      const { tab, book } = getCurrentTabAndBook();
+      const tocEl = document.getElementById("bookToc"), pageEl = document.getElementById("pageText");
+      if (!book) { pageEl.innerHTML = "اختر كتابًا من الفهرس."; tocEl.innerHTML = ""; return; }
+      const page = book.pages[tab.pageIndex], br = branches.find(x => x.id === book.branchId);
+      document.getElementById("readerTitle").textContent = book.title;
+      document.getElementById("readerMeta").textContent = `${br ? br.name : ""} • ${book.author} • ${book.publisher}`;
+      document.getElementById("totalPages").textContent = book.pages.length;
+      document.getElementById("pageInput").value = page.num;
+      document.getElementById("chapterLabel").textContent = page.chapter;
+      tocEl.innerHTML = `<div style="color:var(--gold); font-weight:bold; margin-bottom:8px;">📑 فهرس الصفحات</div>`;
+      book.pages.forEach((p, idx) => {
+        const div = document.createElement("div"); div.className = "toc-item" + (idx === tab.pageIndex ? " active" : "");
+        div.textContent = `${p.num}. ${p.chapter}`; div.onclick = () => goToPage(idx); tocEl.appendChild(div);
+      });
+      pageEl.innerHTML = highlightText(page.text, lastHighlightTerms);
+    }
+    function goToPage(idx) { const { tab, book } = getCurrentTabAndBook(); if (!book) return; tab.pageIndex = Math.max(0, Math.min(idx, book.pages.length - 1)); lastHighlightTerms = []; renderReader(); }
+    function prevPage() { const { tab } = getCurrentTabAndBook(); if (tab) goToPage(tab.pageIndex - 1); }
+    function nextPage() { const { tab } = getCurrentTabAndBook(); if (tab) goToPage(tab.pageIndex + 1); }
+    function goToLastPage() { const { book } = getCurrentTabAndBook(); if (book) goToPage(book.pages.length - 1); }
+    function jumpToInputPage() { const v = parseInt(document.getElementById("pageInput").value, 10); if (!isNaN(v)) goToPage(v - 1); }
+    function toggleTashkeel() { showTashkeel = !showTashkeel; renderReader(); }
+    function viewOriginalPDF() {
+      const { tab, book } = getCurrentTabAndBook(); if (!book) return;
+      if (book.pdfBlob) window.open(URL.createObjectURL(book.pdfBlob) + `#page=${book.pages[tab.pageIndex].num}`, "_blank");
+      else notify("لا يوجد ملف PDF مرفق لهذا الكتاب النموذجي.");
+    }
+
+    function openSearchModal() { document.getElementById("searchModal").classList.add("open"); document.getElementById("searchQuery").focus(); }
+    function closeSearchModal() { document.getElementById("searchModal").classList.remove("open"); }
+    function updateBookSelect() {
+      const s = document.getElementById("searchScope").value, t = document.getElementById("scopeTarget"); t.innerHTML = "";
+      if (s === "all") t.style.display = "none";
+      else if (s === "branch") { t.style.display = "inline-block"; branches.forEach(b => t.innerHTML += `<option value="${b.id}">${b.name}</option>`); }
+      else { t.style.display = "inline-block"; books.forEach(b => t.innerHTML += `<option value="${b.id}">${b.title}</option>`); }
+    }
+    function runSearch(override) {
+      const qi = document.getElementById("searchQuery"); if (override) qi.value = override;
+      const rawQuery = qi.value.trim(); if (!rawQuery) return;
+      const scope = document.getElementById("searchScope").value, tid = document.getElementById("scopeTarget").value;
+      const mode = document.getElementById("searchMode").value, ignoreDiac = document.getElementById("ignoreDiacritics").checked;
+      searchHistory = [{ query: rawQuery, time: new Date().toLocaleTimeString("ar-EG") }, ...searchHistory.filter(h => h.query !== rawQuery)].slice(0, 20);
+      storage.set("history", searchHistory);
+      const prep = t => ignoreDiac ? normalizeArabic(t) : t, qPrep = prep(rawQuery), words = qPrep.split(" ").filter(Boolean);
+      let tb = books; if (scope === "branch") tb = books.filter(b => b.branchId === tid); if (scope === "book") tb = books.filter(b => b.id === tid);
+      let results = [];
+      tb.forEach(book => {
+        const br = branches.find(x => x.id === book.branchId);
+        book.pages.forEach((p, idx) => {
+          const tp = prep(p.text);
+          let ok = mode === "exact" ? tp.includes(qPrep) : mode === "all_words" ? words.every(w => tp.includes(w)) : words.some(w => tp.includes(w));
+          if (ok) results.push({ book, branchName: br ? br.name : "", pageIndex: idx, pageNum: p.num, chapter: p.chapter, text: p.text });
+        });
+      });
+      const el = document.getElementById("searchResults");
+      document.getElementById("searchStats").textContent = `النتائج: ${results.length}`; el.innerHTML = "";
+      const terms = mode === "exact" ? [rawQuery] : rawQuery.split(" ");
+      results.forEach(r => {
+        const row = document.createElement("div"); row.className = "result-row";
+        row.onclick = () => { closeSearchModal(); document.getElementById("btnBackToSearch").style.display = "inline-flex"; openBook(r.book.id, r.pageIndex, terms); };
+        row.innerHTML = `<div class="result-source"><span>📘 ${r.book.title}</span><span class="badge">${r.branchName} | ص ${r.pageNum}</span></div><div>${highlightText(r.text.slice(0, 300), terms)}...</div>`;
+        el.appendChild(row);
+      });
+    }
+
+    function setToolTab(tab, el) { toolTab = tab; document.querySelectorAll("#toolsPanel .tree-tab").forEach(t => t.classList.remove("active")); el.classList.add("active"); renderTools(); }
+    function renderTools() {
+      const box = document.getElementById("toolsContent"); box.innerHTML = "";
+      if (toolTab === "notes") {
+        box.innerHTML = `<textarea id="noteInput" rows="3" placeholder="ملاحظة قانونية..."></textarea><button class="btn btn-gold" style="width:100%; justify-content:center; margin:6px 0;" onclick="saveNote()">💾 حفظ</button>`;
+        notes.forEach((n, i) => { box.innerHTML += `<div class="branch-box" style="padding:8px;"><div style="color:var(--gold); cursor:pointer;" onclick="openBook('${n.bookId}',${n.pageIndex})">📝 ${n.bookTitle} (ص ${n.pageNum})</div><div>${n.text}</div><button class="mini-btn" onclick="notes.splice(${i},1);storage.set('notes',notes);renderTools()">حذف</button></div>`; });
+      }
+      if (toolTab === "bookmarks") bookmarks.forEach((bm, i) => { box.innerHTML += `<div class="book-item"><span onclick="openBook('${bm.bookId}',${bm.pageIndex})">🔖 ${bm.bookTitle} ص ${bm.pageNum}</span><button class="mini-btn" onclick="bookmarks.splice(${i},1);storage.set('bookmarks',bookmarks);renderTools()">✖</button></div>`; });
+      if (toolTab === "favorites") favorites.forEach((fid, i) => { const b = books.find(x => x.id === fid); if (b) box.innerHTML += `<div class="book-item"><span onclick="openBook('${b.id}',0)">⭐ ${b.title}</span><button class="mini-btn" onclick="favorites.splice(${i},1);storage.set('favorites',favorites);renderTools()">✖</button></div>`; });
+      if (toolTab === "history") searchHistory.forEach(h => { box.innerHTML += `<div class="book-item" onclick="openSearchModal();runSearch('${h.query}')"><span>🕒 ${h.query}</span><span class="book-meta">${h.time}</span></div>`; });
+    }
+    function saveNote() { const { tab, book } = getCurrentTabAndBook(); const v = document.getElementById("noteInput").value.trim(); if (!book || !v) return; notes.unshift({ bookId: book.id, bookTitle: book.title, pageIndex: tab.pageIndex, pageNum: book.pages[tab.pageIndex].num, text: v }); storage.set("notes", notes); renderTools(); }
+    function toggleFavoriteCurrent() { const { book } = getCurrentTabAndBook(); if (book && !favorites.includes(book.id)) { favorites.push(book.id); storage.set("favorites", favorites); renderTools(); notify("أضيف للمفضلة"); } }
+    function addBookmarkCurrent() { const { tab, book } = getCurrentTabAndBook(); if (book) { bookmarks.unshift({ bookId: book.id, bookTitle: book.title, pageIndex: tab.pageIndex, pageNum: book.pages[tab.pageIndex].num }); storage.set("bookmarks", bookmarks); renderTools(); notify("تم وضع علامة"); } }
+    function copyWithCitation() { const { tab, book } = getCurrentTabAndBook(); if (!book) return; const p = book.pages[tab.pageIndex]; navigator.clipboard.writeText((window.getSelection().toString().trim() || p.text) + `\n[${book.author}، ${book.title}، ص ${p.num}]`); notify("تم النسخ بالتوثيق"); }
+
+    initIndexedDB().then(() => { renderIndexTree(); renderTools(); openBook(books[0].id, 0); });
+  </script>
+</body>
+</html>

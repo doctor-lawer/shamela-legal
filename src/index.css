@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --gold-primary: #d4af37;
+    --gold-light: #f3e5ab;
+    --gold-dark: #aa820a;
+    --bg-dark: #0b0c10;
+    --bg-card: #131418;
+    --bg-toolbar: #18191f;
+  }
+
+  body {
+    font-family: 'Cairo', 'Amiri', 'KacstOne', 'Noto Sans Arabic', 'DejaVu Sans', system-ui, -apple-system, sans-serif;
+    background-color: #0b0c10;
+    color: #e5e5e7;
+    overflow-x: hidden;
+  }
+}
+
+.font-amiri {
+  font-family: 'Amiri', 'KacstOne', 'Noto Naskh Arabic', serif;
+}
+
+.font-scheherazade {
+  font-family: 'Scheherazade New', 'Amiri', 'KacstOne', serif;
+}
+
+.font-cairo {
+  font-family: 'Cairo', 'KacstOne', 'Noto Sans Arabic', 'DejaVu Sans', sans-serif;
+}
+
+/* Glowing frames specified by user: "بألوان سوداء في ذهبي مع إطارات بيضاء أو حمراء متوهجة" */
+.border-glow-gold {
+  border-color: #d4af37;
+  box-shadow: 0 0 15px rgba(212, 175, 55, 0.3), inset 0 0 10px rgba(212, 175, 55, 0.08);
+}
+
+.border-glow-crimson {
+  border-color: #ef4444;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.4), inset 0 0 8px rgba(239, 68, 68, 0.1);
+}
+
+.border-glow-white {
+  border-color: #f8fafc;
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.35), inset 0 0 8px rgba(255, 255, 255, 0.1);
+}
+
+/* Shamela classic window styling */
+.shamela-window {
+  background: radial-gradient(circle at top left, #16171d, #0d0e12);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.shamela-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.775rem;
+  font-weight: 600;
+  border-radius: 0.375rem;
+  background: linear-gradient(180deg, #22232a 0%, #15161b 100%);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  color: #e6c875;
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+}
+
+.shamela-toolbar-btn:hover {
+  background: linear-gradient(180deg, #2c2e38 0%, #1c1d24 100%);
+  border-color: #d4af37;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.35);
+}
+
+.shamela-toolbar-btn.active {
+  background: linear-gradient(180deg, #8a7018 0%, #4f3e09 100%);
+  border-color: #ffd700;
+  color: #fffdf5;
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0f1015;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b2c35;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d4af37;
+}
+
+/* Highlighting search hits in reader text */
+mark.search-highlight {
+  background-color: rgba(255, 215, 0, 0.4);
+  color: #ffffff;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 3px;
+  border-bottom: 2px solid #ffd700;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+  #printable-court-roll {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

@@ -1,0 +1,112 @@
+name: Build & Release Shamela Legal (EXE + Portable ZIP + Android APK)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'إنشاء إصدار GitHub Release مرفقاً بملفات EXE و ZIP و APK'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Web, Windows EXE, Portable ZIP & Android APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Java 21 for Android APK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install SDK 37
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" || sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install MinGW-w64 C compiler for Windows EXE
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build web app, Windows EXE, Android HTML & Portable ZIP
+        run: npm run package:portable
+
+      - name: Build Android APKs (Full Library + Standalone Judicial Agenda)
+        run: npm run package:apk
+
+      - name: Verify all built distributable files (EXE, ZIP, HTML & APK)
+        run: |
+          test -f "dist/downloads/Shamela_Legal.exe"
+          test -f "dist/downloads/المكتبة_القانونية_الشاملة.exe"
+          test -f "dist/downloads/shamela-legal-portable.zip"
+          test -f "dist/downloads/المكتبة_القانونية_الشاملة_المباشرة.html"
+          test -f "dist/downloads/الأجندة_القضائية_للأندرويد.html"
+          test -f "dist/downloads/Shamela_Legal.apk"
+          test -f "dist/downloads/Judicial_Agenda.apk"
+          ls -lh dist/downloads/
+
+      - name: Upload all distributables artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shamela-legal-distributables
+          path: dist/downloads/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: |
+          startsWith(github.ref, 'refs/tags/v') ||
+          (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('المكتبة القانونية الشاملة {0}', github.ref_name) || format('المكتبة القانونية الشاملة - بناء رقم {0}', github.run_number) }}
+          generate_release_notes: true
+          files: |
+            dist/downloads/Shamela_Legal.exe
+            dist/downloads/المكتبة_القانونية_الشاملة.exe
+            dist/downloads/shamela-legal-portable.zip
+            dist/downloads/المكتبة_القانونية_الشاملة_المباشرة.html
+            dist/downloads/الأجندة_القضائية_للأندرويد.html
+            dist/downloads/Shamela_Legal.apk
+            dist/downloads/Judicial_Agenda.apk

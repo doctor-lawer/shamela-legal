@@ -1,0 +1,6 @@
+{
+  "name": "المكتبة القانونية الشاملة - Shamela Legal Library",
+  "description": "المكتبة القانونية الشاملة المتقدمة للباحث والمحامي والقاضي - محاكاة المكتبة الشاملة للكتب القانونية، بحث ذكي فوري، تصفح أوفلاين وقارئ PDF مدمج",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>المكتبة القانونية الشاملة - Shamela Legal Library</title>
+    <meta name="description" content="المكتبة القانونية الشاملة للكتب والبحوث والقوانين - محاكاة المكتبة الشاملة للكتب القانونية، بحث ذكي فوري، تصفح أوفلاين وقارئ PDF مدمج" />
+    <meta property="og:title" content="المكتبة القانونية الشاملة - Shamela Legal Library" />
+    <meta property="og:description" content="المكتبة القانونية الشاملة للكتب والبحوث والقوانين - محاكاة المكتبة الشاملة للكتب القانونية، بحث ذكي فوري، تصفح أوفلاين وقارئ PDF مدمج" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="المكتبة القانونية" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <!-- Classical scholarly Arabic fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;600;700&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-[#0b0c10] text-[#e0e0e0] font-sans antialiased selection:bg-[#d4af37]/30 selection:text-[#ffd700]">
+    <div id="root">
+      <div id="offline-file-notice" style="display:none; min-height:100vh; background:#0b0c10; color:#e0e0e0; font-family:Cairo, Tahoma, sans-serif; direction:rtl; padding:30px; text-align:center;">
+        <div style="max-width:680px; margin:40px auto; background:#14151c; border:2px solid #d4af37; border-radius:14px; padding:35px 25px; box-shadow:0 0 35px rgba(212,175,55,0.25);">
+          <div style="font-size:42px; margin-bottom:12px;">⚖️</div>
+          <h1 style="color:#ffd700; font-size:22px; margin-bottom:12px; font-weight:bold;">المكتبة القانونية الشاملة - إصدار الباحث المستقل</h1>
+          <p style="color:#b5b5c0; font-size:14px; line-height:1.8; margin-bottom:20px;">
+            لقد قمت بفتح صفحة الويب عبر مسار الملف المباشر (<code style="color:#ffd700; background:#08090d; padding:2px 8px; border-radius:4px;">file:///</code>). تفرض المتصفحات الحديثة قيوداً أمنية تمنع تحميل قواعد البيانات والبرمجيات من هذا المسار مباشرة.
+          </p>
+          <div style="background:#0a0b0f; border:1px solid #323546; border-radius:10px; padding:20px; text-align:right; margin-bottom:25px; font-size:14px; line-height:2;">
+            <strong style="color:#ffd700; font-size:15px; display:block; margin-bottom:8px;">💡 طريقة التشغيل الصحيحة بنقرة واحدة:</strong>
+            1. افتح نفس المجلد الذي قمت بفك الضغط فيه.<br/>
+            2. اضغط مرتين على ملف: <strong style="color:#ffd700; background:#1c1d28; padding:3px 10px; border-radius:6px; border:1px solid #d4af37;">Shamela_Legal.exe</strong> أو <strong style="color:#ffd700; background:#1c1d28; padding:3px 10px; border-radius:6px; border:1px solid #d4af37;">تشغيل_المكتبة_القانونية.bat</strong>.<br/>
+            3. ستفتح المكتبة فوراً في نافذة مستقلة وتعمل بكامل طاقتها أوفلاين دون الحاجة لأي اتصال بالإنترنت.
+          </div>
+          <p style="color:#858796; font-size:12px;">المكتبة القانونية الشاملة تعمل بنظام الحفظ المحلي الدائم (IndexedDB / LocalStorage)</p>
+        </div>
+      </div>
+      <script>
+        if (window.location.protocol === 'file:') {
+          var notice = document.getElementById('offline-file-notice');
+          if (notice) notice.style.display = 'block';
+        }
+      </script>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

@@ -1,0 +1,11 @@
+{
+  "appId": "com.shamela.legallibrary",
+  "appName": "المكتبة القانونية الشاملة",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   LegalBook,
   LegalBranch,
@@ -6,6 +6,8 @@ import {
   LegalNote,
   ReaderPaperTheme,
 } from '../types/library';
+import { StorageService } from '../services/storage';
+import { openPdfDocument } from '../services/pdfParser';
 import {
   formatLegalCitation,
   cleanArabicExtractedText,
@@ -46,6 +48,8 @@ import {
   Sun,
   Moon,
   ScrollText,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 
 interface BookReaderProps {
@@ -101,7 +105,11 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const [pageNoteText, setPageNoteText] = useState('');
   const [inBookSearch, setInBookSearch] = useState('');
   const [activeHitIdx, setActiveHitIdx] = useState(0);
-  const [showPdfView, setShowPdfView] = useState(false);
+  const [showPdfView, setShowPdfView] = useState<boolean>(Boolean(book.hasPdfBinary && book.isScanned));
+  const [pdfRenderLoading, setPdfRenderLoading] = useState<boolean>(false);
+  const [pdfRenderError, setPdfRenderError] = useState<string>('');
+  const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pdfDocCacheRef = useRef<{ bookId: string; pdfDoc: any } | null>(null);
 
   const hideTashkeel = externalHideTashkeel !== undefined ? externalHideTashkeel : internalHideTashkeel;
   const paperTheme = externalPaperTheme !== undefined ? externalPaperTheme : internalPaperTheme;
@@ -118,11 +126,92 @@ export const BookReader: React.FC<BookReaderProps> = ({
 
   const totalPages = Math.max(1, book.totalPages || book.pages.length || 1);
 
-  // Sync with external initialPage changes
+  // Sync with external initialPage & book changes (auto-open PDF canvas view for scanned PDFs)
   useEffect(() => {
     const safePage = Math.max(1, Math.min(totalPages, initialPage || 1));
     setCurrentPageNum(safePage);
   }, [initialPage, book.id, totalPages]);
+
+  useEffect(() => {
+    setShowPdfView(Boolean(book.hasPdfBinary && book.isScanned));
+    setPdfRenderError('');
+  }, [book.id, book.hasPdfBinary, book.isScanned]);
+
+  // Render PDF page canvas when viewing original PDF stored in IndexedDB
+  useEffect(() => {
+    if (!showPdfView || !book.hasPdfBinary) return;
+
+    let cancelled = false;
+    let renderTask: any = null;
+
+    async function renderPdfPage() {
+      setPdfRenderLoading(true);
+      setPdfRenderError('');
+      try {
+        let pdfDoc =
+          pdfDocCacheRef.current?.bookId === book.id
+            ? pdfDocCacheRef.current.pdfDoc
+            : null;
+
+        if (!pdfDoc) {
+          const buffer = await StorageService.getBookPdf(book.id);
+          if (!buffer) {
+            if (!cancelled) {
+              setPdfRenderError('لم يتم العثور على ملف PDF الأصلي لهذا الكتاب في التخزين المحلي.');
+              setPdfRenderLoading(false);
+            }
+            return;
+          }
+          pdfDoc = await openPdfDocument(buffer);
+          if (cancelled) return;
+          pdfDocCacheRef.current = { bookId: book.id, pdfDoc };
+        }
+
+        const safePageNum = Math.max(1, Math.min(pdfDoc.numPages || 1, currentPageNum));
+        const page = await pdfDoc.getPage(safePageNum);
+        if (cancelled) return;
+
+        const canvas = pdfCanvasRef.current;
+        if (!canvas) {
+          setPdfRenderLoading(false);
+          return;
+        }
+
+        const scale = Math.max(0.85, Math.min(2.0, fontSize / 16));
+        const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+        const viewport = page.getViewport({ scale });
+        const outputViewport = page.getViewport({ scale: scale * dpr });
+
+        canvas.width = Math.floor(outputViewport.width);
+        canvas.height = Math.floor(outputViewport.height);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        renderTask = page.render({ canvasContext: ctx, viewport: outputViewport });
+        await renderTask.promise;
+        if (!cancelled) setPdfRenderLoading(false);
+      } catch (err: any) {
+        if (!cancelled && err?.name !== 'RenderingCancelledException') {
+          setPdfRenderError(err?.message || 'تعذر عرض صفحة ملف PDF.');
+          setPdfRenderLoading(false);
+        }
+      }
+    }
+
+    renderPdfPage();
+
+    return () => {
+      cancelled = true;
+      if (renderTask && typeof renderTask.cancel === 'function') {
+        try {
+          renderTask.cancel();
+        } catch {}
+      }
+    };
+  }, [showPdfView, book.id, book.hasPdfBinary, currentPageNum, fontSize]);
 
   // Notify parent when page changes (persists reading position & tab page)
   const updatePage = (nextPage: number) => {
@@ -450,14 +539,14 @@ export const BookReader: React.FC<BookReaderProps> = ({
               )}
             </div>
 
-            {book.pdfDataUrl && (
+            {(book.hasPdfBinary || book.pdfDataUrl) && (
               <button
                 type="button"
                 onClick={() => setShowPdfView((prev) => !prev)}
                 className={`shamela-toolbar-btn text-xs py-1 px-2 whitespace-nowrap ${
                   showPdfView ? 'active' : ''
                 }`}
-                title="التبديل بين النص المفهرس ومعاينة ملف PDF الأصلي"
+                title="التبديل بين النص المفهرس ومعاينة صفحات PDF الأصلية"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>{showPdfView ? 'عرض النص' : 'ملف PDF'}</span>
@@ -909,7 +998,26 @@ export const BookReader: React.FC<BookReaderProps> = ({
         )}
 
         {/* Main Book Reading Canvas OR PDF Viewer */}
-        {showPdfView && book.pdfDataUrl ? (
+        {showPdfView && book.hasPdfBinary ? (
+          <div className={`flex-1 overflow-auto p-4 sm:p-6 flex flex-col items-center gap-3 ${paperStyles.outerBg}`}>
+            {pdfRenderLoading && (
+              <div className="flex items-center gap-2 text-xs text-[#ffd700] bg-[#161720] px-3 py-1.5 rounded-lg border border-[#d4af37]/40">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>جاري عرض الصفحة {currentPageNum} من ملف PDF الأصلي...</span>
+              </div>
+            )}
+            {pdfRenderError ? (
+              <div className="max-w-lg w-full bg-red-950/40 border border-red-500/50 text-red-200 rounded-xl p-4 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{pdfRenderError}</span>
+              </div>
+            ) : (
+              <div className="bg-white rounded-lg shadow-2xl border border-[#2d2f3e] p-1 max-w-full overflow-x-auto">
+                <canvas ref={pdfCanvasRef} data-testid="pdf-page-canvas" className="block mx-auto" />
+              </div>
+            )}
+          </div>
+        ) : showPdfView && book.pdfDataUrl ? (
           <div className="flex-1 bg-[#181920] flex flex-col">
             <iframe
               src={book.pdfDataUrl}

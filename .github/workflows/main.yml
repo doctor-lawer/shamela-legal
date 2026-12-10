@@ -99,16 +99,21 @@ jobs:
         if: |
           startsWith(github.ref, 'refs/tags/v') ||
           (github.event_name == 'workflow_dispatch' && inputs.publish_release)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('المكتبة القانونية الشاملة {0}', github.ref_name) || format('المكتبة القانونية الشاملة - بناء رقم {0}', github.run_number) }}
-          generate_release_notes: true
-          files: |
-            dist/downloads/Shamela_Legal.exe
-            dist/downloads/المكتبة_القانونية_الشاملة.exe
-            dist/downloads/shamela-legal-portable.zip
-            dist/downloads/المكتبة_القانونية_الشاملة_المباشرة.html
-            dist/downloads/الأجندة_القضائية_للأندرويد.html
-            dist/downloads/Shamela_Legal.apk
-            dist/downloads/Judicial_Agenda.apk
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG_NAME="${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}"
+          RELEASE_NAME="Shamela Legal $TAG_NAME"
+          mkdir -p dist/release-assets
+          cp "dist/downloads/Shamela_Legal.exe" "dist/release-assets/Shamela_Legal.exe"
+          cp "dist/downloads/shamela-legal-portable.zip" "dist/release-assets/shamela-legal-portable.zip"
+          cp "dist/downloads/Shamela_Legal.apk" "dist/release-assets/Shamela_Legal.apk"
+          cp "dist/downloads/Judicial_Agenda.apk" "dist/release-assets/Judicial_Agenda.apk"
+          cp "dist/downloads/المكتبة_القانونية_الشاملة_المباشرة.html" "dist/release-assets/Shamela_Legal_Standalone.html"
+          cp "dist/downloads/الأجندة_القضائية_للأندرويد.html" "dist/release-assets/Judicial_Agenda_Android.html"
+          gh release create "$TAG_NAME" dist/release-assets/* \
+            --title "$RELEASE_NAME" \
+            --generate-notes \
+            --target "${{ github.sha }}" || \
+          gh release upload "$TAG_NAME" dist/release-assets/* --clobber
